@@ -1,0 +1,135 @@
+# Sim-E: Atomic exchange using CAA (Conditional Assignment Agreements)
+# Tests: CAA atomic cross-chain swaps via exchange agent.
+#
+# Chains:
+#   BCG — Bob's Curry Goat (want chain for Alice)
+#   CCC — Carol's Cold Coffee (payment chain / want chain for Dan)
+#
+# Flow:
+#   Alice pays CCC, receives BCG via Charlie (atomic CAA swap)
+#   Dan pays BCG, receives CCC via Charlie (atomic CAA swap, reverse direction)
+#   Victor validates both chains during CAA activity
+
+[simulation]
+name = "atomic-exchange"
+title = "Atomic Exchange — CAA Cross-Chain Swaps"
+description = "A minimal scenario demonstrating Conditional Assignment Agreements (CAA). Alice and Dan trade in opposite directions through Charlie's exchange, with cryptographic escrow guaranteeing each swap completes atomically."
+what_to_watch = [
+    "Purple solid arcs are atomic swaps — both chains update in a single guaranteed operation",
+    "Click Charlie to see the CAA panel — total swaps, success rate, last hash",
+    "Alice pays CCC to get BCG; Dan pays BCG to get CCC — both via atomic CAA",
+    "Victor validates both chains during active CAA trading",
+]
+recorder_port = 0
+speed = 1.0             # real-time (1x)
+duration_secs = 300     # 5 minutes
+mqtt_port = 0
+
+# ── Vendors ─────────────────────────────────────────────────────────
+
+[[agent]]
+name = "Bob"
+role = "vendor"
+blurb = "BCG vendor — Bob's Curry Goat chain"
+lat = 18.2003
+lon = -63.0908          # Sandy Ground beach
+
+[agent.vendor]
+symbol = "BCG"
+description = "Bob's Curry Goat"
+coins = "1000000000"
+shares = "2^40"
+plate_price = 25
+initial_float = 50
+
+[[agent]]
+name = "Carol"
+role = "vendor"
+blurb = "CCC vendor — Carol's Cold Coffee chain"
+lat = 18.2012
+lon = -63.0903          # Sandy Ground beach, north of Bob
+
+[agent.vendor]
+symbol = "CCC"
+description = "Carol's Cold Coffee"
+coins = "500000000"
+shares = "2^38"
+plate_price = 8
+initial_float = 100
+
+# ── Recorder (embedded) ────────────────────────────────────────────
+
+[[agent]]
+name = "Gene"
+role = "recorder"
+blurb = "Recorder hosting both chains"
+
+# ── Exchange agent (atomic CAA) ────────────────────────────────────
+
+[[agent]]
+name = "Charlie"
+role = "exchange"
+blurb = "Exchange agent — executes CAA atomic swaps on both chains"
+lat = 18.1975
+lon = -63.0900          # Sandy Ground dock
+
+[agent.exchange]
+atomic = true
+escrow_secs = 60
+pairs = [
+    { sell = "BCG", buy = "CCC", rate = 3.0 },
+    { sell = "CCC", buy = "BCG", rate = 0.33 },
+]
+
+[[agent.exchange.inventory]]
+vendor = "Bob"
+plates = 40
+
+[[agent.exchange.inventory]]
+vendor = "Carol"
+plates = 120
+
+# ── Consumers (atomic CAA mode) ────────────────────────────────────
+
+[[agent]]
+name = "Alice"
+role = "consumer"
+blurb = "Consumer — buys BCG, pays with CCC (atomic)"
+lat = 18.2008
+lon = -63.0905          # Sandy Ground beach
+
+[agent.consumer]
+buy_from = "Charlie"
+want_symbol = "BCG"
+pay_symbol = "CCC"
+fund_from = "Carol"
+interval_secs = 30
+atomic = true
+
+[[agent]]
+name = "Dan"
+role = "consumer"
+blurb = "Consumer — buys CCC, pays with BCG (atomic, reverse direction)"
+lat = 18.2015
+lon = -63.0898          # Sandy Ground beach, north
+
+[agent.consumer]
+buy_from = "Charlie"
+want_symbol = "CCC"
+pay_symbol = "BCG"
+fund_from = "Bob"
+interval_secs = 45
+atomic = true
+
+# ── Validator ──────────────────────────────────────────────────────
+
+[[agent]]
+name = "Victor"
+role = "validator"
+blurb = "Validator — verifies chains during CAA activity"
+lat = 18.2030
+lon = -63.0872          # Sandy Ground village road
+
+[agent.validator]
+poll_interval_secs = 5
+batch_size = 50
